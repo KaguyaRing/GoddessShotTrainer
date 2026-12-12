@@ -20,10 +20,13 @@ jobs:
           ref: main
           path: overlay
 
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Build in-game overlay
         run: |
-          cmake -S overlay -B overlay/build -G "Visual Studio 17 2022" -A x64
-          cmake --build overlay/build --config Release
+          cmake -S overlay -B overlay/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build overlay/build
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -49,8 +52,8 @@ jobs:
           Copy-Item README.md, LICENSE, THIRD-PARTY-NOTICES.md $root/
           Copy-Item Mods $root/ -Recurse
           New-Item -ItemType Directory -Force -Path "$root/Overlay-InGame" | Out-Null
-          Copy-Item overlay/build/bin/Release/GoddessOverlay.dll "$root/Overlay-InGame/"
-          Copy-Item overlay/build/bin/Release/GoddessInjector.exe "$root/Overlay-InGame/"
+          Copy-Item overlay/build/bin/GoddessOverlay.dll "$root/Overlay-InGame/"
+          Copy-Item overlay/build/bin/GoddessInjector.exe "$root/Overlay-InGame/"
           Copy-Item overlay/启动修改器.bat "$root/Overlay-InGame/"
           New-Item -ItemType Directory -Force -Path "$root/Overlay-Desktop" | Out-Null
           Copy-Item dist_dir/BCSOverlayDir "$root/Overlay-Desktop/" -Recurse
