@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Build / package output
+/dist/
+/dist_dir/
+/build/
+*.spec
+
+# IDE / OS
+.vs/
+.idea/
+Thumbs.db

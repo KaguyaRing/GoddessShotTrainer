@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Byte-compile the trainer windows
+        run: python -m py_compile UI/ipc.py UI/overlay.py UI/bcstrainer_ui.py
+
+      - name: Unit tests
+        run: |
+          pip install pytest
+          pytest tests -v
+
+      - name: Package smoke test (PyInstaller)
+        run: |
+          pip install pyinstaller
+          pyinstaller --noconfirm --onedir --windowed --name BCSOverlayDir UI/overlay.py
+          if (-not (Test-Path dist/BCSOverlayDir/BCSOverlayDir.exe)) { throw "packaged overlay missing" }
+
+  overlay:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout GoddessOverlay
+        uses: actions/checkout@v4
+        with:
+          repository: KaguyaRing/GoddessOverlay
+          ref: main
+          path: overlay
+
+      - name: Build in-game overlay
+        run: |
+          cmake -S overlay -B overlay/build -G "Visual Studio 17 2022" -A x64
+          cmake --build overlay/build --config Release
+          if (-not (Test-Path overlay/build/bin/Release/GoddessOverlay.dll)) { throw "overlay build missing" }

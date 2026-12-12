@@ -1,0 +1,70 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout GoddessOverlay
+        uses: actions/checkout@v4
+        with:
+          repository: KaguyaRing/GoddessOverlay
+          ref: main
+          path: overlay
+
+      - name: Build in-game overlay
+        run: |
+          cmake -S overlay -B overlay/build -G "Visual Studio 17 2022" -A x64
+          cmake --build overlay/build --config Release
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Unit tests
+        run: |
+          pip install pytest
+          pytest tests -v
+
+      - name: Package desktop overlay
+        run: |
+          pip install pyinstaller
+          python -m PyInstaller --noconfirm --onedir --windowed --name BCSOverlayDir --distpath dist_dir --workpath pi_work --specpath pi_work UI/overlay.py
+
+      - name: Assemble distribution
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $root = "GoddessShotTrainer-$tag"
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          Copy-Item README.md, LICENSE, THIRD-PARTY-NOTICES.md $root/
+          Copy-Item Mods $root/ -Recurse
+          New-Item -ItemType Directory -Force -Path "$root/Overlay-InGame" | Out-Null
+          Copy-Item overlay/build/bin/Release/GoddessOverlay.dll "$root/Overlay-InGame/"
+          Copy-Item overlay/build/bin/Release/GoddessInjector.exe "$root/Overlay-InGame/"
+          Copy-Item overlay/启动修改器.bat "$root/Overlay-InGame/"
+          New-Item -ItemType Directory -Force -Path "$root/Overlay-Desktop" | Out-Null
+          Copy-Item dist_dir/BCSOverlayDir "$root/Overlay-Desktop/" -Recurse
+          $sums = Get-ChildItem $root -Recurse -File | ForEach-Object {
+            $rel = $_.FullName.Substring((Resolve-Path $root).Path.Length + 1)
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $rel"
+          }
+          $sums | Out-File -FilePath "$root/SHA256SUMS.txt" -Encoding utf8
+          Compress-Archive -Path $root -DestinationPath "GoddessShotTrainer-$tag.zip"
+          Get-ChildItem "GoddessShotTrainer-$tag.zip" | Select-Object Name, Length
+
+      - name: Publish release
+        shell: pwsh
+        run: gh release create "${{ github.ref_name }}" "GoddessShotTrainer-${{ github.ref_name }}.zip" --title "GoddessShotTrainer ${{ github.ref_name }}" --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
